@@ -12,25 +12,12 @@ log = logging.getLogger("bankcycle")
 DBT_DIR = REPO_ROOT / "dbt"
 
 
-def cmd_db_check(args: argparse.Namespace) -> None:
-    s = get_settings()
-    with log_step(log, "db-check"):
-        if not db.is_up():
-            raise RuntimeError(f"PostgreSQL not reachable at {s.pghost}:{s.pgport}/{s.pgdatabase}")
-
-
-INGEST_SOURCES = ["eba", "ecb"]
-
-
 def cmd_ingest(args: argparse.Namespace) -> None:
-    sources = args.sources or INGEST_SOURCES
     with db.connect() as conn:
         db.init(conn)
         conn.commit()
-        if "eba" in sources:
-            eba.run(conn)
-        if "ecb" in sources:
-            ecb.run(conn)
+        eba.run(conn)
+        ecb.run(conn)
 
 
 def cmd_dbt(args: argparse.Namespace) -> None:
@@ -52,7 +39,7 @@ def cmd_analyze(args: argparse.Namespace) -> None:
 
 
 def cmd_run(args: argparse.Namespace) -> None:
-    cmd_ingest(argparse.Namespace(sources=[]))
+    cmd_ingest(args)
     cmd_dbt(argparse.Namespace(dbt_args=["build"]))
     cmd_analyze(args)
 
@@ -61,11 +48,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="bankcycle")
     sub = parser.add_subparsers(dest="command", required=True)
 
-    p = sub.add_parser("db-check", help="check that PostgreSQL answers")
-    p.set_defaults(func=cmd_db_check)
-
     p = sub.add_parser("ingest", help="load the EBA files and the ECB rates into the raw schema")
-    p.add_argument("sources", nargs="*", choices=INGEST_SOURCES, help="default: all")
     p.set_defaults(func=cmd_ingest)
 
     p = sub.add_parser("dbt", help="run dbt with the settings from .env, e.g. `bankcycle dbt build`")

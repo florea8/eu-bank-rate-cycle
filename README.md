@@ -33,7 +33,6 @@ Needs Python 3.11+ and PostgreSQL 16, either local or from `docker compose up -d
 cp .env.example .env            # then set PGPASSWORD
 python -m venv .venv
 .venv/Scripts/pip install -e ".[dev]"
-bankcycle db-check
 bankcycle run                   # the three steps below in one go
 pytest
 ```
