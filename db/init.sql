@@ -5,13 +5,10 @@ CREATE SCHEMA IF NOT EXISTS marts;
 
 CREATE TABLE IF NOT EXISTS raw.ecb_observations (
     series_id   text NOT NULL,
-    series_key  text NOT NULL,
     time_period text NOT NULL,
-    obs_value   double precision,
-    obs_status  text,
-    title       text,
+    obs_value   double precision NOT NULL,
     loaded_at   timestamptz NOT NULL DEFAULT now(),
-    PRIMARY KEY (series_key, time_period)
+    PRIMARY KEY (series_id, time_period)
 );
 
 CREATE TABLE IF NOT EXISTS raw.eba_tr_oth (

@@ -23,7 +23,6 @@ class Settings:
     pgdatabase: str
     pguser: str
     pgpassword: str
-    ecb_start_period: str
 
 
 @lru_cache
@@ -41,5 +40,4 @@ def get_settings() -> Settings:
         pgdatabase=os.getenv("PGDATABASE", "bankcycle"),
         pguser=os.getenv("PGUSER", "bankcycle"),
         pgpassword=os.getenv("PGPASSWORD", ""),
-        ecb_start_period=os.getenv("ECB_START_PERIOD", "2019-01"),
     )

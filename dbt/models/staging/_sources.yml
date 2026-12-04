@@ -6,10 +6,6 @@ sources:
     tables:
       - name: ecb_observations
         description: ECB series observations, one row per series and day.
-        columns:
-          - name: obs_value
-            data_tests:
-              - not_null
 
       - name: eba_tr_oth
         description: >
