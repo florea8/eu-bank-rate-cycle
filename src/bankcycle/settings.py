@@ -23,7 +23,6 @@ class Settings:
     pgdatabase: str
     pguser: str
     pgpassword: str
-    log_level: str
     ecb_start_period: str
     http_timeout_s: int
 
@@ -43,7 +42,6 @@ def get_settings() -> Settings:
         pgdatabase=os.getenv("PGDATABASE", "bankcycle"),
         pguser=os.getenv("PGUSER", "bankcycle"),
         pgpassword=os.getenv("PGPASSWORD", ""),
-        log_level=os.getenv("LOG_LEVEL", "INFO").upper(),
         ecb_start_period=os.getenv("ECB_START_PERIOD", "2019-01"),
         http_timeout_s=int(os.getenv("HTTP_TIMEOUT_S", "60")),
     )

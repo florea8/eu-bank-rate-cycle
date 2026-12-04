@@ -8,7 +8,6 @@ from pathlib import Path
 import psycopg
 
 from bankcycle.ingest import http
-from bankcycle.logging_conf import log_step
 from bankcycle.settings import get_settings, load_sources
 
 log = logging.getLogger(__name__)
@@ -110,10 +109,9 @@ def run(conn: psycopg.Connection) -> None:
     s = get_settings()
     base_url, series_list = load_config()
     for series in series_list:
-        with log_step(log, "ingest", source="ecb", file=series.id) as ctx:
-            start = incremental_start(latest_period(conn, series.full_key), s.ecb_start_period)
-            log.info("ecb/%s: requesting from %s", series.id, start)
-            content = fetch(base_url, series, start)
-            save_raw(content, series.id, start, s.data_dir / "raw", date.today())
-            ctx["rows"] = upsert(conn, series.id, parse(content))
+        start = incremental_start(latest_period(conn, series.full_key), s.ecb_start_period)
+        content = fetch(base_url, series, start)
+        save_raw(content, series.id, start, s.data_dir / "raw", date.today())
+        rows = upsert(conn, series.id, parse(content))
         conn.commit()
+        log.info("ecb/%s: %d rows written from %s", series.id, rows, start)

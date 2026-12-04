@@ -12,11 +12,9 @@ def test_defaults(clean_env):
 def test_values_are_typed(clean_env):
     clean_env.setenv("PGPORT", "5499")
     clean_env.setenv("HTTP_TIMEOUT_S", "15")
-    clean_env.setenv("LOG_LEVEL", "debug")
     s = get_settings()
     assert s.pgport == 5499
     assert s.http_timeout_s == 15
-    assert s.log_level == "DEBUG"
 
 
 def test_absolute_data_dir_is_kept(clean_env, tmp_path):

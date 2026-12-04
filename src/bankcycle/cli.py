@@ -4,7 +4,6 @@ import sys
 
 from bankcycle import db
 from bankcycle.ingest import eba, ecb
-from bankcycle.logging_conf import log_step, setup_logging
 from bankcycle.settings import REPO_ROOT, get_settings
 
 log = logging.getLogger("bankcycle")
@@ -25,10 +24,8 @@ def cmd_dbt(args: argparse.Namespace) -> None:
 
     get_settings()  # loads .env into the environment, where the dbt profile reads PG* from
     dbt_args = [*args.dbt_args, "--project-dir", str(DBT_DIR), "--profiles-dir", str(DBT_DIR)]
-    with log_step(log, "dbt", file=" ".join(args.dbt_args)):
-        result = dbtRunner().invoke(dbt_args)
-        if not result.success:
-            raise RuntimeError(f"dbt {' '.join(args.dbt_args)} failed")
+    if not dbtRunner().invoke(dbt_args).success:
+        raise RuntimeError(f"dbt {' '.join(args.dbt_args)} failed")
 
 
 def cmd_analyze(args: argparse.Namespace) -> None:
@@ -66,7 +63,9 @@ def build_parser() -> argparse.ArgumentParser:
 
 def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
-    setup_logging()
+    logging.basicConfig(
+        level=logging.INFO, format="%(asctime)s %(levelname)-7s %(message)s", datefmt="%H:%M:%S"
+    )
     try:
         args.func(args)
     except Exception as exc:

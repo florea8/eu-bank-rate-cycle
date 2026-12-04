@@ -9,7 +9,6 @@ import psycopg
 import statsmodels.formula.api as smf
 from statsmodels.tools.sm_exceptions import ValueWarning
 
-from bankcycle.logging_conf import log_step
 from bankcycle.settings import REPO_ROOT
 
 log = logging.getLogger(__name__)
@@ -114,21 +113,19 @@ def run(conn: psycopg.Connection, reports_dir: Path = REPORTS_DIR) -> None:
     reports_dir.mkdir(exist_ok=True)
     panel = add_phases(load_panel(conn))
 
-    with log_step(log, "analyze", file="bank_sensitivity.csv") as ctx:
-        banks = bank_sensitivities(panel)
-        banks.to_csv(reports_dir / "bank_sensitivity.csv", index=False, float_format="%.6g")
-        ctx["rows"] = len(banks)
+    banks = bank_sensitivities(panel)
+    banks.to_csv(reports_dir / "bank_sensitivity.csv", index=False, float_format="%.6g")
 
-    with log_step(log, "analyze", file="pooled_sensitivity.txt"):
-        fit = pooled_sensitivity(panel)
-        with warnings.catch_warnings():
-            # The summary's joint F-test over all bank dummies is rank deficient under
-            # clustering. Only the rate coefficients are reported.
-            warnings.simplefilter("ignore", ValueWarning)
-            summary = fit.summary2(float_format="%.4f").tables[1].loc[["rate_up", "rate_down"]]
-        (reports_dir / "pooled_sensitivity.txt").write_text(
-            f"nim_pct ~ rate_up + rate_down + bank fixed effects\n"
-            f"{panel['lei_code'].nunique()} banks, {len(panel)} bank-quarters, "
-            f"standard errors clustered by bank\n\n{summary.to_string()}\n",
-            encoding="utf-8",
-        )
+    fit = pooled_sensitivity(panel)
+    with warnings.catch_warnings():
+        # The summary's joint F-test over all bank dummies is rank deficient under
+        # clustering. Only the rate coefficients are reported.
+        warnings.simplefilter("ignore", ValueWarning)
+        summary = fit.summary2(float_format="%.4f").tables[1].loc[["rate_up", "rate_down"]]
+    (reports_dir / "pooled_sensitivity.txt").write_text(
+        f"nim_pct ~ rate_up + rate_down + bank fixed effects\n"
+        f"{panel['lei_code'].nunique()} banks, {len(panel)} bank-quarters, "
+        f"standard errors clustered by bank\n\n{summary.to_string()}\n",
+        encoding="utf-8",
+    )
+    log.info("analyze: %d banks written to %s", len(banks), reports_dir)
