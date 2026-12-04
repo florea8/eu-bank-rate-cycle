@@ -1,28 +1,19 @@
+import psycopg
 import pytest
 
-from bankcycle import db, settings
+from bankcycle import cli
 
 
 @pytest.fixture
 def pg_conn():
     """A real connection whose changes are rolled back after the test."""
-    if not db.is_up():
-        pytest.skip("PostgreSQL not reachable")
-    conn = db.connect()
     try:
-        db.init(conn)
+        conn = psycopg.connect(connect_timeout=3)
+    except psycopg.OperationalError:
+        pytest.skip("PostgreSQL not reachable")
+    try:
+        conn.execute(cli.INIT_SQL.read_text(encoding="utf-8"))
         yield conn
     finally:
         conn.rollback()
         conn.close()
-
-
-@pytest.fixture
-def clean_env(monkeypatch):
-    """Settings built only from what the test sets, never from the local .env."""
-    monkeypatch.setattr(settings, "load_dotenv", lambda *a, **k: None)
-    for name in ("DATA_DIR", "PGHOST", "PGPORT", "PGDATABASE", "PGUSER", "PGPASSWORD"):
-        monkeypatch.delenv(name, raising=False)
-    settings.get_settings.cache_clear()
-    yield monkeypatch
-    settings.get_settings.cache_clear()

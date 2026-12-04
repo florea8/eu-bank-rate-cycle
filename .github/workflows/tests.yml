@@ -19,6 +19,8 @@ jobs:
           --health-cmd "pg_isready -U bankcycle" --health-interval 5s --health-retries 20
     env:
       PGHOST: localhost
+      PGDATABASE: bankcycle
+      PGUSER: bankcycle
       PGPASSWORD: ci_only
     steps:
       - uses: actions/checkout@v4

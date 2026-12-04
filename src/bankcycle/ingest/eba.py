@@ -10,7 +10,7 @@ from psycopg import sql
 from psycopg.types.json import Jsonb
 
 from bankcycle.ingest import eba_metadata
-from bankcycle.settings import get_settings, load_sources
+from bankcycle.settings import DATA_DIR, load_sources
 
 log = logging.getLogger(__name__)
 
@@ -150,7 +150,7 @@ def load_file(conn: psycopg.Connection, file: EbaFile, path: Path) -> int:
 
 
 def run(conn: psycopg.Connection) -> None:
-    raw_dir = get_settings().data_dir / "raw"
+    raw_dir = DATA_DIR / "raw"
     for file in load_config():
         path = file.local_path(raw_dir)
         verify(file, path)

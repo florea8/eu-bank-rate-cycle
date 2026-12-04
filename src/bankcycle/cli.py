@@ -2,18 +2,20 @@ import argparse
 import logging
 import sys
 
-from bankcycle import db
+import psycopg
+
 from bankcycle.ingest import eba, ecb
-from bankcycle.settings import REPO_ROOT, get_settings
+from bankcycle.settings import REPO_ROOT
 
 log = logging.getLogger("bankcycle")
 
 DBT_DIR = REPO_ROOT / "dbt"
+INIT_SQL = REPO_ROOT / "db" / "init.sql"
 
 
 def cmd_ingest(args: argparse.Namespace) -> None:
-    with db.connect() as conn:
-        db.init(conn)
+    with psycopg.connect() as conn:  # connection settings from the PG* variables
+        conn.execute(INIT_SQL.read_text(encoding="utf-8"))  # the raw tables, if missing
         conn.commit()
         eba.run(conn)
         ecb.run(conn)
@@ -22,7 +24,6 @@ def cmd_ingest(args: argparse.Namespace) -> None:
 def cmd_dbt(args: argparse.Namespace) -> None:
     from dbt.cli.main import dbtRunner  # slow import, only needed here
 
-    get_settings()  # loads .env into the environment, where the dbt profile reads PG* from
     dbt_args = [*args.dbt_args, "--project-dir", str(DBT_DIR), "--profiles-dir", str(DBT_DIR)]
     if not dbtRunner().invoke(dbt_args).success:
         raise RuntimeError(f"dbt {' '.join(args.dbt_args)} failed")
@@ -31,7 +32,7 @@ def cmd_dbt(args: argparse.Namespace) -> None:
 def cmd_analyze(args: argparse.Namespace) -> None:
     from bankcycle.analysis import sensitivity  # pandas and statsmodels are slow to import
 
-    with db.connect() as conn:
+    with psycopg.connect() as conn:
         sensitivity.run(conn)
 
 

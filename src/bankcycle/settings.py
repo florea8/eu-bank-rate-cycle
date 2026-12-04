@@ -1,43 +1,17 @@
 import os
-from dataclasses import dataclass
-from functools import lru_cache
 from pathlib import Path
 
 import yaml
 from dotenv import load_dotenv
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-SOURCES_FILE = REPO_ROOT / "config" / "sources.yaml"
+
+# .env sets the PG* variables, which psycopg and the dbt profile read from the environment,
+# and DATA_DIR, where the downloaded files are kept.
+load_dotenv(REPO_ROOT / ".env")
+DATA_DIR = REPO_ROOT / os.getenv("DATA_DIR", "data")  # an absolute DATA_DIR is kept as is
 
 
 def load_sources() -> dict:
     """What to download, per source, from config/sources.yaml."""
-    return yaml.safe_load(SOURCES_FILE.read_text(encoding="utf-8"))
-
-
-@dataclass(frozen=True)
-class Settings:
-    data_dir: Path
-    pghost: str
-    pgport: int
-    pgdatabase: str
-    pguser: str
-    pgpassword: str
-
-
-@lru_cache
-def get_settings() -> Settings:
-    load_dotenv(REPO_ROOT / ".env")
-
-    data_dir = Path(os.getenv("DATA_DIR", "./data"))
-    if not data_dir.is_absolute():
-        data_dir = REPO_ROOT / data_dir
-
-    return Settings(
-        data_dir=data_dir,
-        pghost=os.getenv("PGHOST", "localhost"),
-        pgport=int(os.getenv("PGPORT", "5432")),
-        pgdatabase=os.getenv("PGDATABASE", "bankcycle"),
-        pguser=os.getenv("PGUSER", "bankcycle"),
-        pgpassword=os.getenv("PGPASSWORD", ""),
-    )
+    return yaml.safe_load((REPO_ROOT / "config" / "sources.yaml").read_text(encoding="utf-8"))
