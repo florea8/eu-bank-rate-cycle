@@ -2,10 +2,8 @@ from datetime import date
 from pathlib import Path
 
 import pytest
-import requests
-from tenacity import wait_none
 
-from bankcycle.ingest import ecb, http
+from bankcycle.ingest import ecb
 
 FIXTURE = Path(__file__).parent / "fixtures" / "ecb_dfr.csv"
 
@@ -58,46 +56,3 @@ def test_load_config_has_dfr():
     base_url, series = ecb.load_config()
     assert base_url.startswith("https://")
     assert ecb.Series("dfr", "FM", "D.U2.EUR.4F.KR.DFR.LEV") in series
-
-
-class FakeResponse:
-    def __init__(self, status_code: int):
-        self.status_code = status_code
-        self.url = "https://example.test/data"
-        self.content = b"ok"
-
-
-def _fake_get(statuses: list[int], calls: list[int]):
-    def fake(url, params=None, timeout=None):
-        calls.append(1)
-        return FakeResponse(statuses[len(calls) - 1])
-    return fake
-
-
-def test_http_4xx_fails_without_retry(monkeypatch):
-    calls: list[int] = []
-    monkeypatch.setattr(requests, "get", _fake_get([404], calls))
-    get = http.get.retry_with(wait=wait_none())
-
-    with pytest.raises(requests.HTTPError, match="404"):
-        get("https://example.test/data")
-    assert len(calls) == 1
-
-
-def test_http_5xx_is_retried(monkeypatch):
-    calls: list[int] = []
-    monkeypatch.setattr(requests, "get", _fake_get([503, 502, 200], calls))
-    get = http.get.retry_with(wait=wait_none())
-
-    assert get("https://example.test/data").content == b"ok"
-    assert len(calls) == 3
-
-
-def test_http_gives_up_after_4_attempts(monkeypatch):
-    calls: list[int] = []
-    monkeypatch.setattr(requests, "get", _fake_get([500] * 4, calls))
-    get = http.get.retry_with(wait=wait_none())
-
-    with pytest.raises(requests.HTTPError, match="500"):
-        get("https://example.test/data")
-    assert len(calls) == 4

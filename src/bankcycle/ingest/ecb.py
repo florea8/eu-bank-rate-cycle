@@ -6,8 +6,8 @@ from datetime import date
 from pathlib import Path
 
 import psycopg
+import requests
 
-from bankcycle.ingest import http
 from bankcycle.settings import get_settings, load_sources
 
 log = logging.getLogger(__name__)
@@ -50,7 +50,8 @@ def load_config() -> tuple[str, list[Series]]:
 
 def fetch(base_url: str, series: Series, start_period: str) -> bytes:
     url = f"{base_url}/data/{series.flow}/{series.key}"
-    resp = http.get(url, params={"format": "csvdata", "startPeriod": start_period})
+    resp = requests.get(url, params={"format": "csvdata", "startPeriod": start_period}, timeout=60)
+    resp.raise_for_status()
     return resp.content
 
 

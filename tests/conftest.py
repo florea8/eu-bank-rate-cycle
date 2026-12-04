@@ -22,7 +22,7 @@ def clean_env(monkeypatch):
     """Settings built only from what the test sets, never from the local .env."""
     monkeypatch.setattr(settings, "load_dotenv", lambda *a, **k: None)
     for name in ("DATA_DIR", "PGHOST", "PGPORT", "PGDATABASE", "PGUSER", "PGPASSWORD",
-                 "ECB_START_PERIOD", "HTTP_TIMEOUT_S"):
+                 "ECB_START_PERIOD"):
         monkeypatch.delenv(name, raising=False)
     settings.get_settings.cache_clear()
     yield monkeypatch
