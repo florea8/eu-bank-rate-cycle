@@ -7,7 +7,7 @@ EXERCISE = 1999
 
 def _row(item: str, amount: str | None) -> dict:
     row = {col: "0" for col in eba.TR_OTH_COLUMNS.values()}
-    row.update(lei_code="TESTLEI", period="199912", item=item, amount=amount, footnote=None)
+    row.update(lei_code="TESTLEI", period="199912", item=item, amount=amount)
     return row
 
 
@@ -45,8 +45,8 @@ def test_already_loaded_matches_checksum(pg_conn):
 
 
 def test_replace_rows_stores_dicts_as_jsonb(pg_conn):
-    item = {"csv_file": "tr_oth.csv", "template": "Capital", "item": "1", "category": "Capital",
-            "label": "OWN FUNDS", "collection": None, "previous_items": {"Item_TR_1998": "981"}}
+    item = {"csv_file": "tr_oth.csv", "template": "Capital", "item": "1", "label": "OWN FUNDS",
+            "previous_items": {"Item_TR_1998": "981"}}
 
     eba.replace_rows(pg_conn, "eba_items", EXERCISE, "a" * 64, [item])
 

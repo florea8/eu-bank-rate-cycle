@@ -1,39 +1,28 @@
 import hashlib
 
+import openpyxl
 import pytest
 
 from bankcycle.ingest import eba
 
 CONTENT = b"LEI_Code,Period\nX,202506\n"
-FILE = eba.EbaFile(exercise=2025, name="tr_oth.csv", url="https://example.test/tr_oth.csv",
-                   sha256=hashlib.sha256(CONTENT).hexdigest())
 
 
-def test_load_config_builds_urls():
-    files = eba.load_config()
-    names = {(f.exercise, f.name) for f in files}
-
-    assert {(2024, "tr_oth.csv"), (2025, "tr_oth.csv"), (2025, "SDD.xlsx")} <= names
-    for f in files:
-        assert f.url.startswith("https://www.eba.europa.eu/assets/TE")
-        assert f.url.endswith("/" + f.name)
-        assert len(f.sha256) == 64
-
-
-def test_local_path(tmp_path):
-    assert FILE.local_path(tmp_path) == tmp_path / "eba" / "2025" / "tr_oth.csv"
+def _file(path):
+    return eba.EbaFile(exercise=2025, name="tr_oth.csv", url="https://example.test/tr_oth.csv",
+                       sha256=hashlib.sha256(CONTENT).hexdigest(), path=path)
 
 
 def test_verify_accepts_the_pinned_file(tmp_path):
     path = tmp_path / "tr_oth.csv"
     path.write_bytes(CONTENT)
 
-    eba.verify(FILE, path)
+    eba.verify(_file(path))
 
 
 def test_verify_says_where_to_download_a_missing_file(tmp_path):
     with pytest.raises(FileNotFoundError, match="Download it in a browser from https://example.test"):
-        eba.verify(FILE, tmp_path / "tr_oth.csv")
+        eba.verify(_file(tmp_path / "tr_oth.csv"))
 
 
 def test_verify_rejects_a_different_file(tmp_path):
@@ -41,68 +30,99 @@ def test_verify_rejects_a_different_file(tmp_path):
     path.write_bytes(b"another exercise's file")
 
     with pytest.raises(ValueError, match="is not the pinned file"):
-        eba.verify(FILE, path)
+        eba.verify(_file(path))
 
 
-HEADER_2025 = [c for c in eba.TR_OTH_COLUMNS if c != "Footnote"]
+# The 2025 layout, with columns the loader does not keep
+TR_OTH_HEADER = ["LEI_Code", "NSA", "Period", "Item", "Label", "ASSETS_FV", "ASSETS_Stages",
+                 "Exposure", "Financial_instruments", "Amount", "Fin_end_year", "n_quarters"]
 
 
-def _write_csv(path, header, rows):
-    lines = [",".join(f'"{c}"' for c in header)] + [",".join(f'"{v}"' for v in r) for r in rows]
-    path.write_text("\r\n".join(lines) + "\r\n", encoding="utf-8")
+def _write_csv(path, rows, encoding="utf-8"):
+    lines = [",".join(f'"{v}"' for v in r) for r in [TR_OTH_HEADER, *rows]]
+    path.write_bytes(("\r\n".join(lines) + "\r\n").encode(encoding))
     return path
 
 
-def test_parse_tr_oth_without_footnote(tmp_path):
-    row = ["LEI1", "DE", "202506", "2520101", "OWN FUNDS", "0", "0", "0", "0", "7054.23",
-           "0", "2", "7", "5", "Capital"]
-    path = _write_csv(tmp_path / "tr_oth.csv", HEADER_2025, [row])
+def test_parse_tr_oth_keeps_the_used_columns(tmp_path):
+    path = _write_csv(tmp_path / "tr_oth.csv", [
+        ["LEI1", "DE", "202506", "2520101", "OWN FUNDS", "0", "0", "0", "0", "7054.23", "0", "2"],
+        ["LEI1", "DE", "202506", "2520102", "CET1", "0", "0", "0", "0", "", "0", "2"],
+    ])
 
-    (parsed,) = eba.parse_tr_oth(path)
+    first, empty = eba.parse_tr_oth(path)
 
-    assert list(parsed) == list(eba.TR_OTH_COLUMNS.values())
-    assert parsed["lei_code"] == "LEI1"
-    assert parsed["amount"] == "7054.23"
-    assert parsed["footnote"] is None
-
-
-def test_parse_tr_oth_empty_amount_is_null(tmp_path):
-    row = ["LEI1", "DE", "202506", "2520101", "OWN FUNDS", "0", "0", "0", "0", "",
-           "0", "2", "7", "5", "Capital"]
-    path = _write_csv(tmp_path / "tr_oth.csv", HEADER_2025, [row])
-
-    (parsed,) = eba.parse_tr_oth(path)
-
-    assert parsed["amount"] is None
-
-
-def test_parse_tr_oth_2022_layout(tmp_path):
-    header = [c for c in eba.TR_OTH_COLUMNS if c not in ("Footnote", "Row", "Column", "Sheet")]
-    header.append("footnote")
-    row = ["LEI1", "DE", "202206", "2220101", "OWN FUNDS", "0", "0", "0", "0", "7054.23",
-           "0", "2", "A note"]
-    path = _write_csv(tmp_path / "tr_oth.csv", header, [row])
-
-    (parsed,) = eba.parse_tr_oth(path)
-
-    assert parsed["footnote"] == "A note"
-    assert parsed["sheet"] is None
+    assert first == {
+        "lei_code": "LEI1", "nsa": "DE", "period": "202506", "item": "2520101",
+        "assets_fv": "0", "assets_stages": "0", "exposure": "0", "financial_instruments": "0",
+        "amount": "7054.23", "n_quarters": "2",
+    }
+    assert empty["amount"] is None
 
 
 def test_parse_tr_oth_reads_windows_1252(tmp_path):
-    row = ["LEI1", "DE", "202106", "2121007", "Derivatives – Hedge accounting", "0", "0", "0",
-           "0", "1.5", "0", "2", "7", "5", "Assets"]
-    path = _write_csv(tmp_path / "tr_oth.csv", HEADER_2025, [row])
-    path.write_bytes(path.read_text(encoding="utf-8").encode("cp1252"))
+    path = _write_csv(tmp_path / "tr_oth.csv", [
+        ["LEI–1", "DE", "202106", "2121007", "Hedge", "0", "0", "0", "0", "1.5", "0", "2"],
+    ], encoding="cp1252")
 
     (parsed,) = eba.parse_tr_oth(path)
 
-    assert parsed["label"] == "Derivatives – Hedge accounting"
+    assert parsed["lei_code"] == "LEI–1"
 
 
-def test_parse_tr_oth_rejects_changed_header(tmp_path):
-    header = [c for c in HEADER_2025 if c != "Amount"] + ["Value"]
-    path = _write_csv(tmp_path / "tr_oth.csv", header, [])
+def _workbook(path, sheet, rows):
+    wb = openpyxl.Workbook()
+    ws = wb.active
+    ws.title = sheet
+    for row in rows:
+        ws.append(row)
+    wb.save(path)
+    return path
 
-    with pytest.raises(ValueError, match=r"missing columns \['Amount'\], unexpected columns \['Value'\]"):
-        eba.parse_tr_oth(path)
+
+def test_parse_items_keeps_previous_codes(tmp_path):
+    path = _workbook(tmp_path / "SDD.xlsx", "SDD", [
+        [None, None, None, None, "For reference, previous exercises' items"],
+        ["CSV", "Template", "Collection", "Item", "Item_TR_2024", "Item_TR_2023", "Label"],
+        ["tr_oth.csv", "Capital", "TR2025", 2520101, 2420101, 2320101, "OWN FUNDS"],
+        ["tr_oth.csv", "Capital", "TR2025", 2520154, None, None, "NEW ITEM"],
+        [None] * 7,
+    ])
+
+    first, new = eba.parse_items(path)
+
+    assert first == {
+        "csv_file": "tr_oth.csv",
+        "template": "Capital",
+        "item": "2520101",
+        "label": "OWN FUNDS",
+        "previous_items": {"Item_TR_2024": "2420101", "Item_TR_2023": "2320101"},
+    }
+    assert new["previous_items"] == {}
+
+
+def test_parse_items_2022_layout(tmp_path):
+    path = _workbook(tmp_path / "SDD.xlsx", "SDD", [
+        ["CSV", "DERIVED_TEMPLATE", "Item", "Item_TR_2021", "Item_ST_TR_16", "Label"],
+        ["tr_oth.csv", "Capital", 2220101, 2120101, 1690801, "OWN FUNDS"],
+    ])
+
+    (item,) = eba.parse_items(path)
+
+    assert item["template"] == "Capital"
+    assert item["previous_items"] == {"Item_TR_2021": "2120101", "Item_ST_TR_16": "1690801"}
+
+
+@pytest.mark.parametrize("sheet", ["List of Institutions", "Banks list"])
+def test_parse_institutions(tmp_path, sheet):
+    path = _workbook(tmp_path / "TR_Metadata.xlsx", sheet, [
+        ["2025 EU-wide Transparency Exercise"],
+        ["Country", "Desc_country", "LEI_Code", "Name", "Finrep"],
+        ["AT", "Austria", "LEI1", "Bank One", "Yes - IFRS"],
+        ["AT", "Austria", "LEI2", "Bank Two", "Yes - IFRS"],
+    ])
+
+    banks = eba.parse_institutions(path)
+
+    assert banks == [{"lei_code": "LEI1", "name": "Bank One"},
+                     {"lei_code": "LEI2", "name": "Bank Two"}]
