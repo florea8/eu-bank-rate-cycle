@@ -7,6 +7,7 @@ from pathlib import Path
 import pandas as pd
 import psycopg
 import statsmodels.formula.api as smf
+from psycopg import sql
 from statsmodels.tools.sm_exceptions import ValueWarning
 
 from bankcycle.settings import REPO_ROOT
@@ -109,12 +110,23 @@ def pooled_sensitivity(panel: pd.DataFrame):
     )
 
 
+def save_sensitivities(conn: psycopg.Connection, banks: pd.DataFrame) -> None:
+    """Replace analysis.bank_sensitivity, which the dashboard reads. The caller commits."""
+    conn.execute("DELETE FROM analysis.bank_sensitivity")
+    columns = sql.SQL(", ").join(map(sql.Identifier, banks.columns))
+    copy_sql = sql.SQL("COPY analysis.bank_sensitivity ({}) FROM STDIN").format(columns)
+    with conn.cursor() as cur, cur.copy(copy_sql) as copy:
+        for row in banks.itertuples(index=False):
+            copy.write_row([None if pd.isna(v) else v for v in row])
+
+
 def run(conn: psycopg.Connection, reports_dir: Path = REPORTS_DIR) -> None:
     reports_dir.mkdir(exist_ok=True)
     panel = add_phases(load_panel(conn))
 
     banks = bank_sensitivities(panel)
     banks.to_csv(reports_dir / "bank_sensitivity.csv", index=False, float_format="%.6g")
+    save_sensitivities(conn, banks)
 
     fit = pooled_sensitivity(panel)
     with warnings.catch_warnings():

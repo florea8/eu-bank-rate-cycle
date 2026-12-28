@@ -15,7 +15,7 @@ INIT_SQL = REPO_ROOT / "db" / "init.sql"
 
 def cmd_ingest(args: argparse.Namespace) -> None:
     with psycopg.connect() as conn:  # connection settings from the PG* variables
-        conn.execute(INIT_SQL.read_text(encoding="utf-8"))  # the raw tables, if missing
+        conn.execute(INIT_SQL.read_text(encoding="utf-8"))  # our tables, if missing
         conn.commit()
         eba.run(conn)
         ecb.run(conn)
@@ -33,6 +33,7 @@ def cmd_analyze(args: argparse.Namespace) -> None:
     from bankcycle.analysis import sensitivity  # pandas and statsmodels are slow to import
 
     with psycopg.connect() as conn:
+        conn.execute(INIT_SQL.read_text(encoding="utf-8"))  # the results table, if missing
         sensitivity.run(conn)
 
 
@@ -53,7 +54,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("dbt_args", nargs=argparse.REMAINDER, help="passed to dbt unchanged")
     p.set_defaults(func=cmd_dbt)
 
-    p = sub.add_parser("analyze", help="estimate rate sensitivities and write them to reports/")
+    p = sub.add_parser("analyze", help="estimate rate sensitivities, into reports/ and PostgreSQL")
     p.set_defaults(func=cmd_analyze)
 
     p = sub.add_parser("run", help="the whole pipeline: ingest, dbt build, analyze")

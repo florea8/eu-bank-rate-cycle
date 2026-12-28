@@ -53,3 +53,15 @@ def test_pooled_sensitivity_averages_banks():
 
     assert fit.params["rate_up"] == pytest.approx(0.15, abs=1e-3)
     assert fit.params["rate_down"] == pytest.approx(0.2, abs=1e-3)
+
+
+def test_save_sensitivities_replaces_rows_and_keeps_missing_betas_null(pg_conn):
+    banks = sensitivity.bank_sensitivities(_panel({"A": (0.2, 0.1), "B": (0.1, 0.3)}))
+    banks.loc[banks["lei_code"] == "A", "deposit_beta"] = float("nan")
+
+    sensitivity.save_sensitivities(pg_conn, banks)
+    sensitivity.save_sensitivities(pg_conn, banks)
+
+    rows = dict(pg_conn.execute(
+        "SELECT lei_code, deposit_beta FROM analysis.bank_sensitivity").fetchall())
+    assert rows == {"A": None, "B": pytest.approx(0.5, abs=1e-6)}

@@ -46,3 +46,22 @@ CREATE TABLE IF NOT EXISTS raw.eba_institutions (
     loaded_at     timestamptz NOT NULL DEFAULT now(),
     PRIMARY KEY (exercise, lei_code)
 );
+
+-- Written by `bankcycle analyze`, for the dashboard. dbt does not manage this schema.
+CREATE SCHEMA IF NOT EXISTS analysis;
+
+CREATE TABLE IF NOT EXISTS analysis.bank_sensitivity (
+    lei_code                 text PRIMARY KEY,
+    bank_name                text NOT NULL,
+    country                  text NOT NULL,
+    quarters                 integer NOT NULL,
+    beta_up                  double precision NOT NULL,
+    beta_up_se               double precision NOT NULL,
+    beta_down                double precision NOT NULL,
+    beta_down_se             double precision NOT NULL,
+    r_squared                double precision NOT NULL,
+    total_assets             double precision NOT NULL,
+    overnight_deposit_share  double precision,
+    deposit_beta             double precision,
+    nii_change_per_100bp_cut double precision NOT NULL
+);
