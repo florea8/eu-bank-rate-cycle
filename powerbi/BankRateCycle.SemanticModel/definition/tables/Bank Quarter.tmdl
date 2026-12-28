@@ -26,11 +26,12 @@ table 'Bank Quarter'
 		lineageTag: 1752ca61-b034-4495-a11b-aad38b1725bf
 
 	/// Latest quarter selected against Q2 2022, the last quarter before the first hike.
+	/// Blank if NII was not positive in Q2 2022: a percentage would mean nothing.
 	measure 'NII change vs Q2 2022' =
 			VAR BaseNII =
 				CALCULATE([NII (EUR bn)], REMOVEFILTERS(Quarter), Quarter[Period End] = DATE(2022, 6, 30))
 			RETURN
-				DIVIDE([NII latest quarter (EUR bn)] - BaseNII, BaseNII)
+				IF(BaseNII > 0, DIVIDE([NII latest quarter (EUR bn)] - BaseNII, BaseNII))
 		formatString: +0%;-0%;0%
 		lineageTag: a9a628d1-2f99-4105-a96e-dd29c340f9b1
 
@@ -53,6 +54,34 @@ table 'Bank Quarter'
 			)
 		formatString: 0.00%
 		lineageTag: cd3b258d-f5f4-4361-bec9-b23433b546b8
+
+	/// NII of the latest quarter selected, with Q2 2022 as 100, to compare banks of any size.
+	measure 'NII index (Q2 2022 = 100)' =
+			VAR Change = [NII change vs Q2 2022]
+			RETURN
+				IF(NOT ISBLANK(Change), 100 * (1 + Change))
+		formatString: #,0
+
+	/// The same measure over the whole balanced panel, whatever bank or country is selected.
+	measure 'NII index (Q2 2022 = 100), all banks' = CALCULATE([NII index (Q2 2022 = 100)], REMOVEFILTERS(Bank))
+		formatString: #,0
+
+	/// The same measure over the whole balanced panel, whatever bank or country is selected.
+	measure 'Net interest margin, all banks' = CALCULATE([Net interest margin], REMOVEFILTERS(Bank))
+		formatString: 0.00%
+
+	/// The same measure over the whole balanced panel, whatever bank or country is selected.
+	measure 'Average deposit cost, all banks' = CALCULATE([Average deposit cost], REMOVEFILTERS(Bank))
+		formatString: 0.00%
+
+	/// Title of the bank page. Follows the selected bank.
+	measure 'Bank headline' =
+			VAR BankChange = [NII change vs Q2 2022]
+			VAR AllChange = CALCULATE([NII change vs Q2 2022], REMOVEFILTERS(Bank))
+			RETURN
+				SELECTEDVALUE(Bank[Bank], "Selected banks") & ": NII "
+					& IF(ISBLANK(BankChange), "change not meaningful", FORMAT(BankChange, "+0%;-0%;0%"))
+					& " from Q2 2022 to Q2 2025, against " & FORMAT(AllChange, "+0%;-0%;0%") & " for all banks"
 
 	column LEI
 		dataType: string

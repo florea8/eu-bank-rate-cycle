@@ -10,7 +10,7 @@ table 'Bank Sensitivity'
 
 	/// Estimated yearly NII lost if the ECB rate falls by 1 point, EUR billion. Net: banks that
 	/// would gain count as negative.
-	measure 'NII at risk for a 1-point cut (EUR bn)' = DIVIDE(-SUM('Bank Sensitivity'[NII Change per 1-Point Cut]), 1000)
+	measure 'NII at risk for a 1-point cut (EUR bn)' = DIVIDE([NII at risk for a 1-point cut (EUR m)], 1000)
 		formatString: #,0.0
 		lineageTag: d48ad293-dc9d-4cac-a420-485f68590880
 
@@ -18,6 +18,11 @@ table 'Bank Sensitivity'
 	measure 'Margin gain per 1-point rise (pp)' = SELECTEDVALUE('Bank Sensitivity'[Beta Up])
 		formatString: 0.00
 		lineageTag: 8876bfe7-9cf3-4148-a716-03ed3c20ee45
+
+	/// Estimated yearly NII lost if the ECB rate falls by 1 point, EUR million. Net: banks that
+	/// would gain count as negative.
+	measure 'NII at risk for a 1-point cut (EUR m)' = -SUM('Bank Sensitivity'[NII Change per 1-Point Cut])
+		formatString: #,0
 
 	column LEI
 		dataType: string
