@@ -43,27 +43,6 @@ deposits as (
     group by 1, 2
 ),
 
--- Name and country as given in the bank's latest exercise.
-banks as (
-    select distinct on (lei_code)
-        lei_code,
-        bank_name,
-        country
-    from bank_values
-    order by lei_code, period_end desc
-),
-
-rates as (
-    select
-        (date_trunc('quarter', observation_date) + interval '3 months - 1 day')::date
-            as period_end,
-        avg(value) as dfr_avg,
-        (array_agg(value order by observation_date desc))[1] as dfr_end
-    from {{ ref('stg_ecb__observations') }}
-    where series_id = 'dfr'
-    group by 1
-),
-
 bank_quarters as (
     select
         t.lei_code,
@@ -85,11 +64,11 @@ bank_quarters as (
         r.dfr_avg,
         r.dfr_end
     from totals as t
-    inner join banks as b on b.lei_code = t.lei_code
+    inner join {{ ref('dim_bank') }} as b on b.lei_code = t.lei_code
     left join deposits as d
         on d.lei_code = t.lei_code
        and d.period_end = t.period_end
-    left join rates as r on r.period_end = t.period_end
+    left join {{ ref('dim_quarter') }} as r on r.period_end = t.period_end
 ),
 
 -- Banks with net interest income in every quarter of the panel, so totals compare

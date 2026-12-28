@@ -1,6 +1,34 @@
 version: 2
 
 models:
+  - name: dim_bank
+    description: One row per bank, with its name and country as given in its latest exercise.
+    columns:
+      - name: lei_code
+        data_tests:
+          - unique
+          - not_null
+      - name: bank_name
+        data_tests:
+          - not_null
+      - name: country
+        data_tests:
+          - not_null
+
+  - name: dim_quarter
+    description: >
+      One row per quarter from panel_start (Q4 2020) to the last one the EBA published.
+      dfr_avg and dfr_end are the ECB deposit facility rate (in %) averaged over the quarter
+      and on its last day.
+    columns:
+      - name: period_end
+        data_tests:
+          - unique
+          - not_null
+      - name: dfr_avg
+        data_tests:
+          - not_null
+
   - name: fct_bank_quarter
     description: >
       One row per bank and quarter from panel_start (Q4 2020), in EUR million. Interest, income and profit cover the
@@ -14,6 +42,18 @@ models:
           arguments:
             column_name: "lei_code || '|' || period_end"
     columns:
+      - name: lei_code
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('dim_bank')
+                field: lei_code
+      - name: period_end
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('dim_quarter')
+                field: period_end
       - name: bank_name
         data_tests:
           - not_null
