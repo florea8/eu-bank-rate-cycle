@@ -16,6 +16,26 @@ How much did the 2022–2025 ECB rate cycle move net interest income across EU b
 
 Full results: [reports/bank_sensitivity.csv](reports/bank_sensitivity.csv) (one row per bank) and [reports/pooled_sensitivity.txt](reports/pooled_sensitivity.txt).
 
+## Dashboard
+
+A three-page Power BI report. [See it as a PDF](docs/bank-rate-cycle-dashboard.pdf), no Power BI needed.
+
+![Overview: quarterly net interest income of 82 EU banks against the ECB deposit rate](docs/screenshots/overview.png)
+
+**Banks at risk:** which banks lose most from a further 1-point cut, by country, and how deposit pricing relates to margin gains.
+
+![Banks at risk: ranking of banks by estimated yearly loss, and deposit beta against margin gain](docs/screenshots/banks-at-risk.png)
+
+**Bank detail:** one bank's income, margin and deposit cost next to all 82.
+
+![Bank detail: Banco Santander against all 82 banks](docs/screenshots/bank-detail.png)
+
+The report is saved as a Power BI Project, so the data model and its DAX measures can be read in [powerbi/](powerbi/BankRateCycle.SemanticModel/definition/tables) as text. To open it:
+
+1. Run `bankcycle run` (see [Run it](#run-it)) so PostgreSQL has the data.
+2. Open `powerbi/BankRateCycle.pbip` in Power BI Desktop.
+3. Select **Refresh** and sign in with the **Database** option, using `PGUSER` and `PGPASSWORD` from `.env`. If the database is not `bankcycle` on `localhost`, change the `Server` and `Database` parameters under **Transform data**.
+
 ## Method
 
 - Net interest margin (NIM) is annualised quarterly NII over total assets. The ECB rate is the deposit facility rate averaged over each quarter.
@@ -41,10 +61,10 @@ The steps of `bankcycle run`, which can also be run one by one:
 
 - `bankcycle ingest` loads the ECB rates and the EBA files into the raw schema.
 - `bankcycle dbt build` builds staging, intermediate and `marts.fct_bank_quarter`, and runs the data tests.
-- `bankcycle analyze` estimates the sensitivities and writes them to `reports/`.
+- `bankcycle analyze` estimates the sensitivities and writes them to `reports/` and to `analysis.bank_sensitivity`, which the dashboard reads.
 
 The EBA refuses scripted downloads, so its files are saved by hand into `data/raw/eba/<year>/`. `bankcycle ingest` prints the URL of any missing file and checks each one against its pinned checksum in [config/sources.yaml](config/sources.yaml).
 
 ## Stack
 
-Python for ingestion and checks, PostgreSQL and dbt for modelling, statsmodels for the analysis. A Power BI dashboard on `marts.fct_bank_quarter` is next.
+Python for ingestion and checks, PostgreSQL and dbt for modelling, statsmodels for the analysis. Power BI for the dashboard.
