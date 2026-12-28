@@ -1,0 +1,117 @@
+/// One row per bank and quarter, in EUR million. Flows cover the quarter alone.
+table 'Bank Quarter'
+	lineageTag: 57697313-b10f-4acd-99a8-af254222bfdf
+
+	/// Banks that report net interest income in every quarter. Every total uses only these.
+	measure 'Banks in panel' = CALCULATE(DISTINCTCOUNT('Bank Quarter'[LEI]), 'Bank Quarter'[In Balanced Panel] = TRUE())
+		formatString: #,0
+		lineageTag: 988f7cae-4c45-4c03-b255-904b66098473
+
+	/// Net interest income over the selected quarters, EUR million, balanced panel only.
+	measure 'NII (EUR m)' = CALCULATE(SUM('Bank Quarter'[Net Interest Income]), 'Bank Quarter'[In Balanced Panel] = TRUE())
+		formatString: #,0
+		lineageTag: 68ca1712-9947-4728-9f29-be6afd681fa9
+
+	/// Net interest income over the selected quarters, EUR billion, balanced panel only.
+	measure 'NII (EUR bn)' = DIVIDE([NII (EUR m)], 1000)
+		formatString: #,0.0
+		lineageTag: 76e0beb7-214a-48ac-a98f-2d55f855f788
+
+	/// Net interest income of the latest quarter selected, EUR billion.
+	measure 'NII latest quarter (EUR bn)' =
+			VAR LatestQuarter = MAX(Quarter[Period End])
+			RETURN
+				CALCULATE([NII (EUR bn)], Quarter[Period End] = LatestQuarter)
+		formatString: #,0.0
+		lineageTag: 1752ca61-b034-4495-a11b-aad38b1725bf
+
+	/// Latest quarter selected against Q2 2022, the last quarter before the first hike.
+	measure 'NII change vs Q2 2022' =
+			VAR BaseNII =
+				CALCULATE([NII (EUR bn)], REMOVEFILTERS(Quarter), Quarter[Period End] = DATE(2022, 6, 30))
+			RETURN
+				DIVIDE([NII latest quarter (EUR bn)] - BaseNII, BaseNII)
+		formatString: +0%;-0%;0%
+		lineageTag: a9a628d1-2f99-4105-a96e-dd29c340f9b1
+
+	/// Annualised: 4 x quarterly NII over quarter-end total assets, both summed over banks first.
+	measure 'Net interest margin' =
+			CALCULATE(
+				DIVIDE(4 * SUM('Bank Quarter'[Net Interest Income]), SUM('Bank Quarter'[Total Assets])),
+				'Bank Quarter'[In Balanced Panel] = TRUE()
+			)
+		formatString: 0.00%
+		lineageTag: 798d5940-030d-4128-a793-e993659e7ace
+
+	/// Annualised: 4 x quarterly deposit interest over quarter-end deposits, both summed over
+	/// banks first. Rows without deposits are left out, as in the Python analysis.
+	measure 'Average deposit cost' =
+			CALCULATE(
+				DIVIDE(4 * SUM('Bank Quarter'[Deposit Interest Expense]), SUM('Bank Quarter'[Deposits])),
+				'Bank Quarter'[In Balanced Panel] = TRUE(),
+				'Bank Quarter'[Deposits] > 0
+			)
+		formatString: 0.00%
+		lineageTag: cd3b258d-f5f4-4361-bec9-b23433b546b8
+
+	column LEI
+		dataType: string
+		isHidden
+		lineageTag: f4224ce1-f3ed-44e5-ab21-c5f5ed6505a3
+		summarizeBy: none
+		sourceColumn: lei_code
+
+	column 'Period End'
+		dataType: dateTime
+		isHidden
+		formatString: yyyy-mm-dd
+		lineageTag: 4467571d-b043-4681-a7a1-841b4b921abc
+		summarizeBy: none
+		sourceColumn: period_end
+
+		annotation UnderlyingDateTimeDataType = Date
+
+	column 'Net Interest Income'
+		dataType: double
+		isHidden
+		lineageTag: 2ec30027-5b46-4146-a00a-f9a44d33bc81
+		summarizeBy: none
+		sourceColumn: net_interest_income
+
+	column 'Deposit Interest Expense'
+		dataType: double
+		isHidden
+		lineageTag: 22724da3-a0fe-462c-a994-d979d390f2d7
+		summarizeBy: none
+		sourceColumn: deposit_interest_expense
+
+	column 'Total Assets'
+		dataType: double
+		isHidden
+		lineageTag: 31cc5bf5-a1e3-40a6-ac3e-d863d80ec354
+		summarizeBy: none
+		sourceColumn: total_assets
+
+	column Deposits
+		dataType: double
+		isHidden
+		lineageTag: 4c53b40c-5188-49ed-9594-1074535f0fee
+		summarizeBy: none
+		sourceColumn: deposits
+
+	column 'In Balanced Panel'
+		dataType: boolean
+		lineageTag: 22ee439e-c2d0-427c-a781-1c350bbb9bcd
+		summarizeBy: none
+		sourceColumn: in_balanced_panel
+
+	partition 'Bank Quarter' = m
+		mode: import
+		source =
+				let
+					Source = PostgreSQL.Database(Server, Database),
+					Data = Source{[Schema = "marts", Item = "fct_bank_quarter"]}[Data],
+					Columns = Table.SelectColumns(Data, {"lei_code", "period_end", "net_interest_income", "deposit_interest_expense", "total_assets", "deposits", "in_balanced_panel"})
+				in
+					Columns
+

@@ -1,0 +1,36 @@
+/// One row per bank.
+table Bank
+	lineageTag: 60376ff4-b429-4515-8224-c49aa7628421
+
+	column LEI
+		dataType: string
+		isHidden
+		isKey
+		lineageTag: 6b6c8aa2-97f6-4222-8786-f3c9346a015b
+		summarizeBy: none
+		sourceColumn: lei_code
+
+	column Bank
+		dataType: string
+		lineageTag: a4df995b-0700-464f-a697-13a0f457707f
+		summarizeBy: none
+		sourceColumn: bank_name
+
+	column Country
+		dataType: string
+		lineageTag: 8aafeb8c-386e-4099-95dd-c99386560725
+		summarizeBy: none
+		sourceColumn: country
+
+	partition Bank = m
+		mode: import
+		source =
+				let
+					Source = PostgreSQL.Database(Server, Database),
+					Data = Source{[Schema = "marts", Item = "dim_bank"]}[Data],
+					Columns = Table.SelectColumns(Data, {"lei_code", "bank_name", "country"})
+				in
+					Columns
+
+	annotation PBI_ResultType = Table
+

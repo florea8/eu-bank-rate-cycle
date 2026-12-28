@@ -1,0 +1,49 @@
+/// One row per quarter, with the ECB deposit facility rate.
+table Quarter
+	lineageTag: 788153fa-9648-4b3e-9555-c205d16ad420
+
+	/// ECB deposit facility rate, averaged over the latest quarter selected.
+	measure 'ECB deposit rate' =
+			VAR LatestQuarter = MAX(Quarter[Period End])
+			RETURN
+				CALCULATE(
+					MAX(Quarter[Deposit Rate Average]) / 100,
+					Quarter[Period End] = LatestQuarter
+				)
+		formatString: 0.00%
+		lineageTag: f53b2e3e-f726-4246-9e27-52c135591027
+
+	column 'Period End'
+		dataType: dateTime
+		isKey
+		formatString: yyyy-mm-dd
+		lineageTag: d75c4909-2125-4cb9-b928-cd8cfc60e7c6
+		summarizeBy: none
+		sourceColumn: period_end
+
+		annotation UnderlyingDateTimeDataType = Date
+
+	column Quarter
+		dataType: string
+		lineageTag: dd61ce7d-7b7c-4615-b231-ee8cd013d6e9
+		summarizeBy: none
+		sourceColumn: quarter_label
+		sortByColumn: 'Period End'
+
+	column 'Deposit Rate Average'
+		dataType: double
+		isHidden
+		lineageTag: 6e5db3c6-4a95-47c1-a9ef-f21f684d6fb5
+		summarizeBy: none
+		sourceColumn: dfr_avg
+
+	partition Quarter = m
+		mode: import
+		source =
+				let
+					Source = PostgreSQL.Database(Server, Database),
+					Data = Source{[Schema = "marts", Item = "dim_quarter"]}[Data],
+					Columns = Table.SelectColumns(Data, {"period_end", "quarter_label", "dfr_avg"})
+				in
+					Columns
+

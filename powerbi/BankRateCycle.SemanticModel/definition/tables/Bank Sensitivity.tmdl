@@ -1,0 +1,59 @@
+/// One row per bank in the balanced panel, estimated by `bankcycle analyze`.
+table 'Bank Sensitivity'
+	lineageTag: ed4efee0-08d4-45f0-b139-c4cc3ed691f3
+
+	/// Share of the rate rise passed on to depositors. A regression slope per bank, so it has no
+	/// numerator and denominator to sum: over several banks this is the median.
+	measure 'Deposit beta (median)' = MEDIAN('Bank Sensitivity'[Deposit Beta])
+		formatString: 0%
+		lineageTag: 88438ee2-eea0-4a4a-97b5-3e3757a2b125
+
+	/// Estimated yearly NII lost if the ECB rate falls by 1 point, EUR billion. Net: banks that
+	/// would gain count as negative.
+	measure 'NII at risk for a 1-point cut (EUR bn)' = DIVIDE(-SUM('Bank Sensitivity'[NII Change per 1-Point Cut]), 1000)
+		formatString: #,0.0
+		lineageTag: d48ad293-dc9d-4cac-a420-485f68590880
+
+	/// Margin gained per point of ECB rate rise, in percentage points. For a single bank only.
+	measure 'Margin gain per 1-point rise (pp)' = SELECTEDVALUE('Bank Sensitivity'[Beta Up])
+		formatString: 0.00
+		lineageTag: 8876bfe7-9cf3-4148-a716-03ed3c20ee45
+
+	column LEI
+		dataType: string
+		isHidden
+		lineageTag: a0ee6e85-7988-4df5-90e4-e2144c080126
+		summarizeBy: none
+		sourceColumn: lei_code
+
+	column 'Beta Up'
+		dataType: double
+		isHidden
+		lineageTag: 0a01f008-cd20-4895-8fb9-276060972200
+		summarizeBy: none
+		sourceColumn: beta_up
+
+	column 'Deposit Beta'
+		dataType: double
+		isHidden
+		lineageTag: de34db28-ece6-4ba4-8caf-8565c1d1ccd1
+		summarizeBy: none
+		sourceColumn: deposit_beta
+
+	column 'NII Change per 1-Point Cut'
+		dataType: double
+		isHidden
+		lineageTag: 1362700c-2a01-47b4-a461-459fd46ad235
+		summarizeBy: none
+		sourceColumn: nii_change_per_100bp_cut
+
+	partition 'Bank Sensitivity' = m
+		mode: import
+		source =
+				let
+					Source = PostgreSQL.Database(Server, Database),
+					Data = Source{[Schema = "analysis", Item = "bank_sensitivity"]}[Data],
+					Columns = Table.SelectColumns(Data, {"lei_code", "beta_up", "deposit_beta", "nii_change_per_100bp_cut"})
+				in
+					Columns
+

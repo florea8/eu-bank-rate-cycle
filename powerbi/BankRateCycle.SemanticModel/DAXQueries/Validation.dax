@@ -1,0 +1,33 @@
+// Compare with the SQL figures. One row per quarter.
+EVALUATE
+SUMMARIZECOLUMNS(
+	Quarter[Quarter],
+	"Banks", [Banks in panel],
+	"NII bn", ROUND([NII (EUR bn)], 3),
+	"Change vs Q2 2022", ROUND([NII change vs Q2 2022], 4),
+	"Margin", ROUND([Net interest margin], 5),
+	"Deposit cost", ROUND([Average deposit cost], 5),
+	"ECB rate", ROUND([ECB deposit rate], 5)
+)
+ORDER BY Quarter[Quarter]
+
+// Totals over all banks
+EVALUATE
+ROW(
+	"NII at risk bn", ROUND([NII at risk for a 1-point cut (EUR bn)], 3),
+	"Deposit beta median", ROUND([Deposit beta (median)], 4)
+)
+
+// The banks that lose most
+EVALUATE
+TOPN(
+	5,
+	SUMMARIZECOLUMNS(
+		Bank[Bank],
+		"NII at risk bn", ROUND([NII at risk for a 1-point cut (EUR bn)], 3),
+		"Deposit beta", ROUND([Deposit beta (median)], 4),
+		"Margin gain pp", ROUND([Margin gain per 1-point rise (pp)], 4)
+	),
+	[NII at risk bn], DESC
+)
+ORDER BY [NII at risk bn] DESC

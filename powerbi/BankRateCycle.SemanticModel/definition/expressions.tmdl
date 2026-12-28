@@ -1,0 +1,12 @@
+/// PostgreSQL server, as host or host:port
+expression Server = "localhost" meta [IsParameterQuery=true, Type="Text", IsParameterQueryRequired=true]
+	lineageTag: 97d96c2f-5557-45ee-8aad-7668a8f4de12
+
+	annotation PBI_ResultType = Text
+
+/// PostgreSQL database
+expression Database = "bankcycle" meta [IsParameterQuery=true, Type="Text", IsParameterQueryRequired=true]
+	lineageTag: 843494b2-486f-4bfe-aa83-6ddeaf555dd5
+
+	annotation PBI_ResultType = Text
+

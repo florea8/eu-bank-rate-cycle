@@ -1,0 +1,12 @@
+relationship cb3abee3-d31a-4277-b106-25784c108aa9
+	fromColumn: 'Bank Quarter'.LEI
+	toColumn: Bank.LEI
+
+relationship eb905d0a-c5a0-44a1-8e5c-5409fad66a81
+	fromColumn: 'Bank Quarter'.'Period End'
+	toColumn: Quarter.'Period End'
+
+relationship 2bb28432-ff6d-47ea-a0c0-ececd97cd4ad
+	fromColumn: 'Bank Sensitivity'.LEI
+	toColumn: Bank.LEI
+
