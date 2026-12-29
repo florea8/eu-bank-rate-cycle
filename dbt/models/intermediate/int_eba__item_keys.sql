@@ -2,7 +2,7 @@
 -- item_key is the item's code in the latest exercise that has it, found by walking
 -- the SDD's "code in the exercise before" links back from each latest code.
 with recursive items as (
-    select exercise, item, template, label, previous_exercise_item
+    select exercise, item, template, previous_exercise_item
     from {{ ref('stg_eba__items') }}
     where csv_file = 'tr_oth.csv'
 ),
@@ -13,8 +13,7 @@ chain as (
         i.exercise,
         i.item,
         i.item as item_key,
-        i.template as item_template,
-        i.label as item_label
+        i.template as item_template
     from items as i
     where not exists (
         select 1
@@ -29,8 +28,7 @@ chain as (
         earlier.exercise,
         earlier.item,
         chain.item_key,
-        chain.item_template,
-        chain.item_label
+        chain.item_template
     from chain
     inner join items as current_item
         on current_item.exercise = chain.exercise

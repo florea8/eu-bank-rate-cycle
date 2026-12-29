@@ -3,8 +3,7 @@ with rates as (
     select
         (date_trunc('quarter', observation_date) + interval '3 months - 1 day')::date
             as period_end,
-        avg(value) as dfr_avg,
-        (array_agg(value order by observation_date desc))[1] as dfr_end
+        avg(value) as dfr_avg
     from {{ ref('stg_ecb__observations') }}
     where series_id = 'dfr'
     group by 1
@@ -20,7 +19,6 @@ quarters as (
 select
     q.period_end,
     to_char(q.period_end, 'YYYY "Q"Q') as quarter_label,
-    r.dfr_avg,
-    r.dfr_end
+    r.dfr_avg
 from quarters as q
 left join rates as r on r.period_end = q.period_end

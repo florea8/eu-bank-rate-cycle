@@ -1,5 +1,5 @@
 -- One row per bank and quarter with the figures the analysis uses, in EUR million.
--- Flows (interest, income, profit) cover the quarter alone; balances are at quarter end.
+-- Flows (interest) cover the quarter alone; balances are at quarter end.
 -- not materialized: each use reads the table with its statistics (see the analyze in
 -- int_eba__bank_values), so Postgres picks a 1 s plan instead of a 20 s one
 with bank_values as not materialized (
@@ -13,10 +13,7 @@ totals as (
         sum(quarter_amount) filter (where item_key = '2520301') as interest_income,
         sum(quarter_amount) filter (where item_key = '2520304') as interest_expense,
         sum(quarter_amount) filter (where item_key = '2520305') as deposit_interest_expense,
-        sum(quarter_amount) filter (where item_key = '2520316') as total_operating_income,
-        sum(quarter_amount) filter (where item_key = '2520332') as profit_before_tax,
         sum(amount) filter (where item_key = '2521010') as total_assets,
-        sum(amount) filter (where item_key = '2521216') as total_equity,
         sum(amount) filter (where item_key = '2520140') as cet1_ratio
     from bank_values
     where assets_fv = '0'
@@ -27,15 +24,12 @@ totals as (
 ),
 
 -- Deposits are only reported by counterparty sector, so the total is their sum.
--- Breakdown codes: financial_instruments 30 = deposits, 31 = overnight deposits;
--- exposure 401 = households.
+-- financial_instruments 30 = deposits, 31 = overnight deposits.
 deposits as (
     select
         lei_code,
         period_end,
         sum(amount) filter (where financial_instruments = '30') as deposits,
-        sum(amount) filter (where financial_instruments = '30' and exposure = '401')
-            as household_deposits,
         sum(amount) filter (where financial_instruments = '31') as overnight_deposits
     from bank_values
     where item_key = '2521215'
@@ -53,16 +47,11 @@ bank_quarters as (
         t.interest_expense,
         t.interest_income - t.interest_expense as net_interest_income,
         t.deposit_interest_expense,
-        t.total_operating_income,
-        t.profit_before_tax,
         t.total_assets,
-        t.total_equity,
         d.deposits,
-        d.household_deposits,
         d.overnight_deposits,
         t.cet1_ratio,
-        r.dfr_avg,
-        r.dfr_end
+        r.dfr_avg
     from totals as t
     inner join {{ ref('dim_bank') }} as b on b.lei_code = t.lei_code
     left join deposits as d

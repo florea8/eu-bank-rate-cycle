@@ -12,7 +12,6 @@ with bank_values as (
         v.period_end,
         v.exercise,
         k.item_key,
-        k.item_label,
         v.assets_fv,
         v.assets_stages,
         v.exposure,

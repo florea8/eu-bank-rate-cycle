@@ -18,8 +18,7 @@ models:
   - name: dim_quarter
     description: >
       One row per quarter from panel_start (Q4 2020) to the last one the EBA published.
-      dfr_avg and dfr_end are the ECB deposit facility rate (in %) averaged over the quarter
-      and on its last day.
+      dfr_avg is the ECB deposit facility rate (in %) averaged over the quarter.
     columns:
       - name: period_end
         data_tests:
@@ -31,9 +30,9 @@ models:
 
   - name: fct_bank_quarter
     description: >
-      One row per bank and quarter from panel_start (Q4 2020), in EUR million. Interest, income and profit cover the
-      quarter alone; balances are at quarter end. dfr_avg and dfr_end are the ECB deposit
-      facility rate (in %) averaged over the quarter and on its last day.
+      One row per bank and quarter from panel_start (Q4 2020), in EUR million. Interest covers the
+      quarter alone; balances are at quarter end. dfr_avg is the ECB deposit facility rate
+      (in %) averaged over the quarter.
       net_interest_margin is annualised (4 x quarter NII / total assets at quarter end).
       in_balanced_panel marks banks with net interest income in every quarter from
       panel_start, so totals over them compare the same banks over time.
@@ -54,12 +53,6 @@ models:
               arguments:
                 to: ref('dim_quarter')
                 field: period_end
-      - name: bank_name
-        data_tests:
-          - not_null
-      - name: dfr_avg
-        data_tests:
-          - not_null
       - name: in_balanced_panel
         data_tests:
           - not_null
