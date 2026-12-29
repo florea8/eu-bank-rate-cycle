@@ -30,3 +30,4 @@ jobs:
           cache: pip
       - run: pip install -e ".[dev]"
       - run: pytest -q
+      - run: bankcycle dbt parse
