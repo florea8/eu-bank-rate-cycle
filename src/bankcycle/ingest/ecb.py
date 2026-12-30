@@ -20,7 +20,8 @@ def parse(content: bytes) -> list[tuple[str, float]]:
 
 
 def run(conn: psycopg.Connection) -> None:
-    """Replace the whole series: it is a few thousand rows, small enough to reload each time."""
+    """Replace the whole series: it is a few thousand rows, small enough to reload each time.
+    The caller commits."""
     resp = requests.get(URL, params={"format": "csvdata", "startPeriod": START_PERIOD}, timeout=60)
     resp.raise_for_status()
     rows = parse(resp.content)
@@ -31,5 +32,4 @@ def run(conn: psycopg.Connection) -> None:
             "VALUES (%s, %s, %s)",
             [(SERIES_ID, *row) for row in rows],
         )
-    conn.commit()
     log.info("ecb/%s: %d rows loaded", SERIES_ID, len(rows))

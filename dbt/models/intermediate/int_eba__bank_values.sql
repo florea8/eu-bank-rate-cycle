@@ -10,7 +10,6 @@ with bank_values as (
         b.name as bank_name,
         v.country,
         v.period_end,
-        v.exercise,
         k.item_key,
         v.assets_fv,
         v.assets_stages,

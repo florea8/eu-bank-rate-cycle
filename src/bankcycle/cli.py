@@ -16,7 +16,6 @@ INIT_SQL = REPO_ROOT / "db" / "init.sql"
 def cmd_ingest(args: argparse.Namespace) -> None:
     with psycopg.connect() as conn:  # connection settings from the PG* variables
         conn.execute(INIT_SQL.read_text(encoding="utf-8"))  # our tables, if missing
-        conn.commit()
         eba.run(conn)
         ecb.run(conn)
 

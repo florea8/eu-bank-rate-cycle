@@ -51,7 +51,7 @@ def load_config() -> list[EbaFile]:
         EbaFile(
             exercise=ex["year"],
             name=name,
-            url=f"{ex['base_url'].rstrip('/')}/{name}",
+            url=f"{ex['base_url']}/{name}",
             sha256=sha,
             path=DATA_DIR / "raw" / "eba" / str(ex["year"]) / name,
         )
@@ -116,7 +116,6 @@ def parse_items(path: Path) -> list[dict]:
             "csv_file": r["CSV"],
             "template": r["Template"],
             "item": r["Item"],
-            "label": r["Label"],
             "previous_items": {h: v for h, v in r.items() if h.startswith("Item_") and v},
         }
         for r in rows
@@ -149,8 +148,6 @@ def replace_rows(
     """Swap one exercise's rows in a raw table for the given ones. The caller commits."""
     target = sql.Identifier("raw", table)
     conn.execute(sql.SQL("DELETE FROM {} WHERE exercise = %s").format(target), (exercise,))
-    if not rows:
-        return 0
     columns = sql.SQL(", ").join(map(sql.Identifier, ["exercise", *rows[0], "source_sha256"]))
     copy_sql = sql.SQL("COPY {} ({}) FROM STDIN").format(target, columns)
     with conn.cursor() as cur, cur.copy(copy_sql) as copy:

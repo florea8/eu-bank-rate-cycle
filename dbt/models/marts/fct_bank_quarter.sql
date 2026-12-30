@@ -57,7 +57,9 @@ bank_quarters as (
     left join deposits as d
         on d.lei_code = t.lei_code
        and d.period_end = t.period_end
-    left join {{ ref('dim_quarter') }} as r on r.period_end = t.period_end
+    -- keeps only the panel's quarters: earlier ones have no quarter-only P&L, so their
+    -- totals would look like a collapse
+    inner join {{ ref('dim_quarter') }} as r on r.period_end = t.period_end
 ),
 
 -- Banks with net interest income in every quarter of the panel, so totals compare
@@ -66,11 +68,8 @@ panel as (
     select
         lei_code,
         count(*) filter (where net_interest_income is not null)
-            = (select count(distinct period_end) from bank_quarters
-               where period_end >= '{{ var("panel_start") }}')
-            as in_balanced_panel
+            = (select count(*) from {{ ref('dim_quarter') }}) as in_balanced_panel
     from bank_quarters
-    where period_end >= '{{ var("panel_start") }}'
     group by 1
 )
 
@@ -78,8 +77,6 @@ select
     q.*,
     4 * q.net_interest_income / nullif(q.total_assets, 0) as net_interest_margin,
     q.overnight_deposits / nullif(q.deposits, 0) as overnight_deposit_share,
-    coalesce(p.in_balanced_panel, false) as in_balanced_panel
+    p.in_balanced_panel
 from bank_quarters as q
-left join panel as p on p.lei_code = q.lei_code
--- earlier quarters have no quarter-only P&L, so their totals would look like a collapse
-where q.period_end >= '{{ var("panel_start") }}'
+inner join panel as p on p.lei_code = q.lei_code

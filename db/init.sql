@@ -31,7 +31,6 @@ CREATE TABLE IF NOT EXISTS raw.eba_items (
     csv_file       text NOT NULL,
     template       text NOT NULL,
     item           text NOT NULL,
-    label          text,
     previous_items jsonb NOT NULL,
     source_sha256  text NOT NULL,
     loaded_at      timestamptz NOT NULL DEFAULT now(),

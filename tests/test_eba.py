@@ -95,7 +95,6 @@ def test_parse_items_keeps_previous_codes(tmp_path):
         "csv_file": "tr_oth.csv",
         "template": "Capital",
         "item": "2520101",
-        "label": "OWN FUNDS",
         "previous_items": {"Item_TR_2024": "2420101", "Item_TR_2023": "2320101"},
     }
     assert new["previous_items"] == {}

@@ -2,7 +2,6 @@
 while rates rose and while they fell."""
 import logging
 import warnings
-from pathlib import Path
 
 import pandas as pd
 import psycopg
@@ -41,7 +40,6 @@ def rate_phases(rates: pd.Series) -> pd.DataFrame:
     rate_up is the rise since the first quarter, held at the peak afterwards. rate_down is
     the fall since the last quarter at the peak: zero until then, negative after.
     """
-    rates = rates.sort_index()
     peak_rate = rates.max()
     peak = rates[rates == peak_rate].index[-1]
     after_peak = rates.index > peak
@@ -77,7 +75,7 @@ def bank_sensitivities(panel: pd.DataFrame) -> pd.DataFrame:
     rows = []
     for lei_code, bank in panel.groupby("lei_code"):
         fit = smf.ols("nim_pct ~ rate_up + rate_down", data=bank).fit()
-        latest = bank.sort_values("period_end").iloc[-1]
+        latest = bank.iloc[-1]  # the panel is in period order
         deposits = None
         if bank["deposit_cost_pct"].notna().sum() > 3:
             deposits = smf.ols("deposit_cost_pct ~ rate_up + rate_down", data=bank).fit()
@@ -120,12 +118,11 @@ def save_sensitivities(conn: psycopg.Connection, banks: pd.DataFrame) -> None:
             copy.write_row([None if pd.isna(v) else v for v in row])
 
 
-def run(conn: psycopg.Connection, reports_dir: Path = REPORTS_DIR) -> None:
-    reports_dir.mkdir(exist_ok=True)
+def run(conn: psycopg.Connection) -> None:
     panel = add_phases(load_panel(conn))
 
     banks = bank_sensitivities(panel)
-    banks.to_csv(reports_dir / "bank_sensitivity.csv", index=False, float_format="%.6g")
+    banks.to_csv(REPORTS_DIR / "bank_sensitivity.csv", index=False, float_format="%.6g")
     save_sensitivities(conn, banks)
 
     fit = pooled_sensitivity(panel)
@@ -134,10 +131,10 @@ def run(conn: psycopg.Connection, reports_dir: Path = REPORTS_DIR) -> None:
         # clustering. Only the rate coefficients are reported.
         warnings.simplefilter("ignore", ValueWarning)
         summary = fit.summary2(float_format="%.4f").tables[1].loc[["rate_up", "rate_down"]]
-    (reports_dir / "pooled_sensitivity.txt").write_text(
+    (REPORTS_DIR / "pooled_sensitivity.txt").write_text(
         f"nim_pct ~ rate_up + rate_down + bank fixed effects\n"
         f"{panel['lei_code'].nunique()} banks, {len(panel)} bank-quarters, "
         f"standard errors clustered by bank\n\n{summary.to_string()}\n",
         encoding="utf-8",
     )
-    log.info("analyze: %d banks written to %s", len(banks), reports_dir)
+    log.info("analyze: %d banks written to %s", len(banks), REPORTS_DIR)
